@@ -4,9 +4,9 @@
 use leptos::prelude::*;
 use std::time::Duration;
 
-use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, House, Status, generate};
+use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, Hint, House, Status, generate};
 
-use crate::storage;
+use crate::storage::{self, Settings};
 
 /// How long completed houses stay highlighted (matches the CSS animation).
 const FLASH_DURATION: Duration = Duration::from_millis(700);
@@ -51,11 +51,15 @@ pub struct GameStore {
     /// Seconds played. Kept apart from `game` so the once-a-second tick does
     /// not notify everything that reads the board; folded into `game` on save.
     pub elapsed: RwSignal<u32>,
+    /// Whether digits that differ from the solution are shown in red.
+    pub check_errors: RwSignal<bool>,
+    /// The hint on screen; pressing the hint button again carries it out.
+    pub hint: RwSignal<Option<Hint>>,
 }
 
 impl GameStore {
     /// Creates the store, resuming `saved` if there is one.
-    pub fn new(saved: Option<Game>) -> Self {
+    pub fn new(saved: Option<Game>, settings: Settings) -> Self {
         let screen = if saved.as_ref().is_some_and(|g| !g.is_won()) {
             Screen::Playing
         } else {
@@ -70,6 +74,8 @@ impl GameStore {
             screen: RwSignal::new(screen),
             visible: RwSignal::new(true),
             flash: RwSignal::new(Vec::new()),
+            check_errors: RwSignal::new(settings.check_errors),
+            hint: RwSignal::new(None),
         }
     }
 
@@ -93,6 +99,8 @@ impl GameStore {
         // Before the move: a winning move stops the game clock for good.
         self.sync_clock();
         let out = self.game.try_update(|g| g.as_mut().map(f)).flatten();
+        // Any move makes the hint on screen stale.
+        self.hint.set(None);
         self.persist();
         out
     }
@@ -129,13 +137,58 @@ impl GameStore {
         self.selected.set(None);
         self.notes_mode.set(false);
         self.flash.set(Vec::new());
+        self.hint.set(None);
         self.screen.set(Screen::Playing);
         self.persist();
     }
 
-    /// Selects `cell`.
+    /// Starts the current puzzle over from its givens.
+    pub fn restart(&self) {
+        self.modify(Game::restart);
+        self.elapsed.set(0);
+        self.selected.set(None);
+        self.notes_mode.set(false);
+        self.flash.set(Vec::new());
+        self.screen.set(Screen::Playing);
+    }
+
+    /// Turns red highlighting of wrong digits on or off and remembers the choice.
+    pub fn toggle_check_errors(&self) {
+        self.check_errors.update(|c| *c = !*c);
+        storage::save_settings(Settings {
+            check_errors: self.check_errors.get_untracked(),
+        });
+    }
+
+    /// Hint button: the first press shows a hint (selecting its cell and
+    /// highlighting why), the second press carries it out.
+    pub fn hint(&self) {
+        if let Some(hint) = self.hint.get_untracked() {
+            let cell = hint.cell();
+            self.modify(|g| g.apply_hint(&hint));
+            self.after_move(cell);
+            return;
+        }
+        let Some(hint) = self
+            .game
+            .with_untracked(|g| g.as_ref().and_then(Game::hint))
+        else {
+            return;
+        };
+        self.selected.set(Some(hint.cell()));
+        self.notes_mode.set(false);
+        self.hint.set(Some(hint));
+    }
+
+    /// Selects `cell`; picking another cell dismisses the hint on screen.
     pub fn select(&self, cell: CellIdx) {
         self.selected.set(Some(cell));
+        if self
+            .hint
+            .with_untracked(|h| h.as_ref().is_some_and(|h| h.cell() != cell))
+        {
+            self.hint.set(None);
+        }
     }
 
     /// Moves the selection one cell, wrapping at the edges.
@@ -158,24 +211,28 @@ impl GameStore {
         };
         let notes = self.notes_mode.get_untracked();
         // Rejected moves (given cell, mark on a filled cell) are simply ignored.
-        let completed = self.modify(|g| {
-            if notes {
-                let _ = g.toggle_note(cell, digit);
-                Vec::new()
-            } else if g.set_value(cell, digit).is_ok() && !g.is_won() {
-                g.solved_houses_at(cell)
+        self.modify(|g| {
+            let _ = if notes {
+                g.toggle_note(cell, digit)
             } else {
-                Vec::new()
-            }
+                g.set_value(cell, digit)
+            };
         });
-        if let Some(houses) = completed.filter(|h| !h.is_empty()) {
-            self.flash_houses(&houses);
+        if !notes {
+            self.after_move(cell);
         }
-        if self
+    }
+
+    /// Celebrates houses a placement in `cell` completed; clears the selection on a win.
+    fn after_move(&self, cell: CellIdx) {
+        let (won, houses) = self
             .game
-            .with_untracked(|g| g.as_ref().is_some_and(Game::is_won))
-        {
+            .with_untracked(|g| g.as_ref().map(|g| (g.is_won(), g.solved_houses_at(cell))))
+            .unwrap_or_default();
+        if won {
             self.selected.set(None);
+        } else if !houses.is_empty() {
+            self.flash_houses(&houses);
         }
     }
 

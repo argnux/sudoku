@@ -5,9 +5,37 @@
 
 use gloo_storage::{LocalStorage, Storage};
 use leptos::logging::warn;
+use serde::{Deserialize, Serialize};
 use sudoku_core::Game;
 
 const KEY: &str = "sudoku.game.v1";
+const SETTINGS_KEY: &str = "sudoku.settings.v1";
+
+/// Player preferences, stored apart from the game so a new game keeps them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Show digits that differ from the solution in red.
+    pub check_errors: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { check_errors: true }
+    }
+}
+
+/// Loads preferences; missing or unreadable ones fall back to defaults.
+pub fn load_settings() -> Settings {
+    LocalStorage::get(SETTINGS_KEY).unwrap_or_default()
+}
+
+/// Saves preferences.
+pub fn save_settings(settings: Settings) {
+    if let Err(err) = LocalStorage::set(SETTINGS_KEY, settings) {
+        warn!("could not save settings: {err}");
+    }
+}
 
 /// Loads the saved game. Unreadable or inconsistent data is discarded.
 pub fn load() -> Option<Game> {

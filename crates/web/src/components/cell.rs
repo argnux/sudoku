@@ -3,7 +3,7 @@
 use leptos::ev::PointerEvent;
 use leptos::prelude::*;
 use sudoku_core::grid::{PEERS, box_of, col_of, row_of};
-use sudoku_core::{CellIdx, Digit};
+use sudoku_core::{CellIdx, Digit, Hint};
 
 use crate::state::GameStore;
 
@@ -30,6 +30,20 @@ pub fn Cell(idx: CellIdx) -> impl IntoView {
                 v.is_some() && PEERS[idx].iter().any(|&p| g.values().get(p) == v)
             })
             .unwrap_or(false)
+    });
+    // Red only when the player asked for error checking.
+    let wrong = Memo::new(move |_| {
+        store.check_errors.get() && store.with_game(|g| g.is_wrong(idx)).unwrap_or(false)
+    });
+    let hint_target = Memo::new(move |_| {
+        store
+            .hint
+            .with(|h| h.as_ref().is_some_and(|h| h.cell() == idx))
+    });
+    let hint_pattern = Memo::new(move |_| {
+        store
+            .hint
+            .with(|h| matches!(h, Some(Hint::Place { pattern, .. }) if pattern.contains(&idx)))
     });
     let highlight = Memo::new(move |_| {
         let sel = store.selected.get();
@@ -73,6 +87,9 @@ pub fn Cell(idx: CellIdx) -> impl IntoView {
             class:peer=move || highlight.get().peer
             class:same=move || highlight.get().same_digit
             class:conflict=move || conflict.get()
+            class:wrong=move || wrong.get()
+            class:hint-target=move || hint_target.get()
+            class:hint-pattern=move || hint_pattern.get()
             role="gridcell"
             on:pointerdown=on_press
         >

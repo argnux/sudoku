@@ -44,7 +44,7 @@ cargo run -p sudoku-core --release --example generate -- hard 200
 cd crates/web && python3 tools/make_icons.py
 ```
 
-Клавиатура в десктопном браузере: `1`–`9` — цифра, стрелки — выбор клетки, `Backspace`/`0` — ластик, `n` — заметки, `z` — отмена.
+Клавиатура в десктопном браузере: `1`–`9` — цифра, стрелки — выбор клетки, `Backspace`/`0` — ластик, `n` — заметки, `z` — отмена, `h` — подсказка.
 
 ## Деплой на GitHub Pages
 

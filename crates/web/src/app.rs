@@ -9,6 +9,7 @@ use web_sys::VisibilityState;
 
 use crate::components::board::Board;
 use crate::components::header::Header;
+use crate::components::hint_bar::HintBar;
 use crate::components::menu::{Menu, Victory};
 use crate::components::numpad::Numpad;
 use crate::components::toolbar::Toolbar;
@@ -18,7 +19,7 @@ use crate::storage;
 /// The application.
 #[component]
 pub fn App() -> impl IntoView {
-    let store = GameStore::new(storage::load());
+    let store = GameStore::new(storage::load(), storage::load_settings());
     provide_context(store);
 
     if let Ok(handle) = set_interval_with_handle(move || store.tick(), Duration::from_secs(1)) {
@@ -42,6 +43,7 @@ pub fn App() -> impl IntoView {
                 <Header />
                 <Board />
                 <div class="controls">
+                    <HintBar />
                     <Toolbar />
                     <Numpad />
                 </div>
@@ -72,6 +74,7 @@ fn handle_key(store: GameStore, ev: &KeyboardEvent) {
         "Backspace" | "Delete" | "0" => store.erase(),
         "n" | "N" => store.toggle_notes_mode(),
         "z" | "u" => store.undo(),
+        "h" | "?" => store.hint(),
         key => {
             let Some(digit) = key.parse::<u8>().ok().and_then(Digit::new) else {
                 return;

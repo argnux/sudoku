@@ -224,6 +224,7 @@ button:disabled {
 
 /* ---------- Controls (bottom half, under the thumb) ---------- */
 .controls {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -231,7 +232,7 @@ button:disabled {
 
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.5rem;
 }
 
@@ -262,7 +263,11 @@ button:disabled {
 }
 
 .tool-label {
+  max-width: 100%;
+  overflow: hidden;
   font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .numpad {
@@ -318,6 +323,8 @@ button:disabled {
 }
 
 .sheet {
+  max-height: 100%;
+  overflow-y: auto;
   width: 100%;
   max-width: 34rem;
   display: flex;
@@ -373,6 +380,134 @@ button:disabled {
 .primary {
   background: var(--accent);
   color: var(--accent-text);
+}
+
+/* ---------- Error check and hints ---------- */
+.mistakes:not(:empty)::before {
+  content: " · ";
+}
+
+.mistakes {
+  color: var(--conflict);
+}
+
+.cell.wrong .value {
+  color: var(--conflict);
+}
+
+.cell.wrong:not(.selected) {
+  background: var(--conflict-bg);
+}
+
+.cell.hint-pattern:not(.selected) {
+  background: var(--same);
+}
+
+.cell.hint-target {
+  box-shadow: inset 0 0 0 3px var(--accent);
+  animation: hint-pulse 1.2s ease-in-out infinite;
+}
+
+/* Floats above the toolbar so showing a hint never shifts the board. */
+.hint-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  animation: rise 200ms ease-out;
+}
+
+.hint-bar.low {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 3.5rem);
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: min(100% - 1.5rem, 44rem);
+  margin-inline: auto;
+}
+
+.hint-title {
+  color: var(--accent);
+}
+
+.hint-text {
+  color: var(--text);
+}
+
+.menu-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+}
+
+.secondary,
+.setting {
+  min-height: 3rem;
+  padding: 0 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--button);
+  font-size: 0.95rem;
+}
+
+.secondary.confirm {
+  background: var(--conflict-bg);
+  color: var(--conflict);
+  font-weight: 600;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  height: 1.5rem;
+  border-radius: 1rem;
+  background: var(--line);
+  transition: background-color 150ms ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 150ms ease;
+}
+
+.switch.on {
+  background: var(--accent);
+}
+
+.switch.on::after {
+  transform: translateX(1.1rem);
+}
+
+@keyframes hint-pulse {
+  50% {
+    box-shadow: inset 0 0 0 3px transparent;
+  }
 }
 
 /* ---------- Motion ---------- */
@@ -518,7 +653,7 @@ button:disabled {
    board on the left, controls on the right with a 3×3 keypad ---------- */
 @media (orientation: landscape) and (min-width: 37.5rem) {
   .app {
-    --side: clamp(13rem, 30vw, 21rem);
+    --side: clamp(15rem, 30vw, 21rem);
     /* Height minus header, gaps and padding; width minus the side column;
        capped so a big monitor does not get a wall-sized board. */
     --board: min(
@@ -559,5 +694,56 @@ button:disabled {
 
   .digit-value {
     font-size: clamp(1.4rem, 5dvh, 2.2rem);
+  }
+
+  /* The side column has the height to spare: the hint card goes in the flow
+     above the tools instead of floating over the header. */
+  .hint-bar,
+  .hint-bar.low {
+    position: static;
+    width: auto;
+    margin: 0;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+
+  /* While a hint is shown, tighten the column so short screens still fit. */
+  .controls:has(.hint-bar:not(.hidden)) {
+    gap: 0.5rem;
+  }
+
+  .controls:has(.hint-bar:not(.hidden)) .digit-left {
+    display: none;
+  }
+
+  .tool-label {
+    font-size: 0.7rem;
+  }
+}
+
+/* ---------- Short landscape screens: keep the whole menu visible ---------- */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .sheet {
+    gap: 0.5rem;
+    padding: 0.9rem 1.25rem;
+  }
+
+  .sheet h1 {
+    font-size: 1.3rem;
+  }
+
+  .levels {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .level-button,
+  .primary {
+    min-height: 2.75rem;
+  }
+
+  .secondary,
+  .setting {
+    min-height: 2.6rem;
   }
 }

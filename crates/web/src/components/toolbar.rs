@@ -1,4 +1,4 @@
-//! Undo, eraser and notes toggle.
+//! Undo, eraser, notes toggle and hint.
 
 use leptos::ev::PointerEvent;
 use leptos::prelude::*;
@@ -37,9 +37,15 @@ pub fn Toolbar() -> impl IntoView {
                 on:pointerdown=tap(GameStore::toggle_notes_mode)
             >
                 <span class="tool-icon" aria-hidden="true">"✎"</span>
-                <span class="tool-label">
-                    {move || if store.notes_mode.get() { "Заметки: вкл" } else { "Заметки" }}
-                </span>
+                <span class="tool-label">"Заметки"</span>
+            </button>
+            <button
+                class="tool"
+                class:active=move || store.hint.with(Option::is_some)
+                on:pointerdown=tap(GameStore::hint)
+            >
+                <span class="tool-icon" aria-hidden="true">"?"</span>
+                <span class="tool-label">"Подсказка"</span>
             </button>
         </div>
     }

@@ -10,6 +10,8 @@ use crate::state::GameStore;
 
 /// How long the menu ignores taps after it opens.
 const MENU_ARM_DELAY: Duration = Duration::from_millis(350);
+/// How long "Start over" waits for the confirming second tap.
+const RESTART_CONFIRM_WINDOW: Duration = Duration::from_secs(3);
 /// The victory sheet slides in after the board's wave; keep it inert until then.
 const VICTORY_ARM_DELAY: Duration = Duration::from_millis(800);
 
@@ -54,6 +56,35 @@ fn NewGameButtons(armed: ReadSignal<bool>) -> impl IntoView {
     }
 }
 
+/// "Start over" with an inline confirmation: the first tap asks, the second
+/// (within a few seconds) wipes every move of the current puzzle.
+#[component]
+fn RestartButton(armed: ReadSignal<bool>) -> impl IntoView {
+    let store = expect_context::<GameStore>();
+    let confirming = RwSignal::new(false);
+    let on_click = move |_| {
+        if !armed.get_untracked() {
+            return;
+        }
+        if confirming.get_untracked() {
+            confirming.set(false);
+            store.restart();
+        } else {
+            confirming.set(true);
+            if let Ok(handle) =
+                set_timeout_with_handle(move || confirming.set(false), RESTART_CONFIRM_WINDOW)
+            {
+                on_cleanup(move || handle.clear());
+            }
+        }
+    };
+    view! {
+        <button class="secondary" class:confirm=move || confirming.get() on:click=on_click>
+            {move || if confirming.get() { "Стереть все ходы?" } else { "Начать заново" }}
+        </button>
+    }
+}
+
 /// Pause / main menu.
 #[component]
 pub fn Menu() -> impl IntoView {
@@ -75,6 +106,24 @@ pub fn Menu() -> impl IntoView {
                         "Продолжить"
                     </button>
                 </Show>
+                <div class="menu-row">
+                    <Show when=move || store.can_continue()>
+                        <RestartButton armed />
+                    </Show>
+                    <button
+                        class="setting"
+                        role="switch"
+                        aria-checked=move || store.check_errors.get().to_string()
+                        on:click=move |_| {
+                            if armed.get_untracked() {
+                                store.toggle_check_errors();
+                            }
+                        }
+                    >
+                        <span>"Проверка ошибок"</span>
+                        <span class="switch" class:on=move || store.check_errors.get() aria-hidden="true"></span>
+                    </button>
+                </div>
                 <h2>"Новая игра"</h2>
                 <NewGameButtons armed />
             </div>
@@ -105,6 +154,12 @@ pub fn Victory() -> impl IntoView {
                     <span>{move || summary().1}</span>
                     " · "
                     <span>{move || summary().0}</span>
+                    {move || {
+                        store
+                            .with_game(sudoku_core::Game::hints_used)
+                            .filter(|&n| n > 0)
+                            .map(|n| format!(" · подсказок: {n}"))
+                    }}
                 </p>
                 <h2>"Новая игра"</h2>
                 <NewGameButtons armed />
