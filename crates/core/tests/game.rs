@@ -1,7 +1,7 @@
 //! Property tests for game moves and undo.
 
 use proptest::prelude::*;
-use sudoku_core::{CELLS, Difficulty, Digit, Game, generate};
+use sudoku_core::{CELLS, Difficulty, Digit, Game, Hint, generate};
 
 #[derive(Debug, Clone)]
 enum Op {
@@ -94,5 +94,33 @@ proptest! {
         let json = serde_json::to_string(&game).expect("serializable");
         let back: Game = serde_json::from_str(&json).expect("deserializable");
         prop_assert_eq!(back, game);
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// From any position (random moves, mistakes included), following hints
+    /// alone always finishes the puzzle, and every placement hint is correct.
+    #[test]
+    fn hints_always_lead_to_the_solution(
+        level in prop::sample::select(Difficulty::ALL.to_vec()),
+        seed in 0u64..1000,
+        ops in prop::collection::vec(op(), 0..60),
+    ) {
+        let mut game = Game::new(generate(level, seed));
+        for op in &ops {
+            apply(&mut game, op);
+        }
+        let mut steps = 0;
+        while let Some(hint) = game.hint() {
+            if let Hint::Place { cell, digit, .. } | Hint::Reveal { cell, digit } = hint {
+                prop_assert_eq!(game.puzzle().solution.get(cell), Some(digit));
+            }
+            prop_assert!(game.apply_hint(&hint).is_ok());
+            steps += 1;
+            prop_assert!(steps <= 2 * CELLS, "hints must make progress");
+        }
+        prop_assert!(game.is_won());
     }
 }

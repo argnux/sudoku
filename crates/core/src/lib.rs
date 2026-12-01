@@ -12,7 +12,7 @@ pub mod grid;
 pub mod solver;
 
 pub use digit::{Digit, DigitSet};
-pub use game::{Game, MoveError, Status};
+pub use game::{Game, Hint, MoveError, Status};
 pub use generator::{Puzzle, generate};
 pub use grader::{Difficulty, Technique, grade};
 pub use grid::{CELLS, CellIdx, Grid, House, ParseGridError};

@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::digit::{Digit, DigitSet};
 use crate::generator::Puzzle;
+use crate::grader::{LogicSolver, StepKind, Technique};
 use crate::grid::{CELLS, CellIdx, Grid, House, PEERS, box_of, col_of, row_of};
 
 /// Pencil marks for every cell.
@@ -150,6 +151,49 @@ pub struct Game {
     elapsed_secs: u32,
     mistakes: u32,
     status: Status,
+    /// Added after 1.0; `default` keeps older saves loadable.
+    #[serde(default)]
+    hints_used: u32,
+}
+
+/// What a hint points at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Hint {
+    /// A placed digit contradicts the solution; applying the hint erases it.
+    Mistake {
+        /// The wrong cell.
+        cell: CellIdx,
+    },
+    /// The next digit logic can place.
+    Place {
+        /// Target cell.
+        cell: CellIdx,
+        /// Digit to place.
+        digit: Digit,
+        /// Hardest technique needed to reach this placement (any eliminations
+        /// it took to get there included).
+        technique: Technique,
+        /// Cells that justify the placement (a house for a hidden single,
+        /// the cell itself for a naked single).
+        pattern: Vec<CellIdx>,
+    },
+    /// Logic is stuck (Expert puzzles): reveal a digit from the solution.
+    Reveal {
+        /// Target cell: the empty cell with the fewest candidates.
+        cell: CellIdx,
+        /// Its solution digit.
+        digit: Digit,
+    },
+}
+
+impl Hint {
+    /// The cell the hint is about.
+    #[must_use]
+    pub fn cell(&self) -> CellIdx {
+        match *self {
+            Hint::Mistake { cell } | Hint::Place { cell, .. } | Hint::Reveal { cell, .. } => cell,
+        }
+    }
 }
 
 impl Game {
@@ -164,7 +208,14 @@ impl Game {
             elapsed_secs: 0,
             mistakes: 0,
             status: Status::Playing,
+            hints_used: 0,
         }
+    }
+
+    /// Wipes every move and starts the same puzzle over: values back to the
+    /// givens, no marks, no history, clock, mistakes and hints at zero.
+    pub fn restart(&mut self) {
+        *self = Self::new(self.puzzle.clone());
     }
 
     /// The puzzle being played.
@@ -228,6 +279,71 @@ impl Game {
         .into_iter()
         .filter(|&h| self.is_house_solved(h))
         .collect()
+    }
+
+    /// Whether `cell` holds a digit that differs from the solution.
+    #[must_use]
+    pub fn is_wrong(&self, cell: CellIdx) -> bool {
+        self.values.get(cell).is_some() && self.values.get(cell) != self.puzzle.solution.get(cell)
+    }
+
+    /// Hints applied so far.
+    #[must_use]
+    pub const fn hints_used(&self) -> u32 {
+        self.hints_used
+    }
+
+    /// The most useful hint for the current board, `None` once the game is won.
+    ///
+    /// A wrong digit comes first (fixing it is the way out of a dead end).
+    /// Otherwise the logical solver runs from the current digits, ignoring the
+    /// player's own marks, until it can place a digit.
+    #[must_use]
+    pub fn hint(&self) -> Option<Hint> {
+        if self.is_won() {
+            return None;
+        }
+        if let Some(cell) = (0..CELLS).find(|&c| self.is_wrong(c)) {
+            return Some(Hint::Mistake { cell });
+        }
+        let mut logic = LogicSolver::new(&self.values);
+        let mut hardest: Option<Technique> = None;
+        while let Some(step) = logic.next_step() {
+            hardest = hardest.max(Some(step.technique));
+            if let StepKind::Place { cell, digit } = step.kind {
+                return Some(Hint::Place {
+                    cell,
+                    digit,
+                    technique: hardest.unwrap_or(step.technique),
+                    pattern: step.pattern,
+                });
+            }
+            logic.apply(&step);
+        }
+        // Stuck: reveal the most constrained empty cell.
+        let cell = (0..CELLS)
+            .filter(|&c| self.values.get(c).is_none())
+            .min_by_key(|&c| logic.candidates(c).len())?;
+        let digit = self.puzzle.solution.get(cell)?;
+        Some(Hint::Reveal { cell, digit })
+    }
+
+    /// Carries out `hint` as an ordinary, undoable move and counts it.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the underlying move returns (e.g. [`MoveError::Finished`]).
+    pub fn apply_hint(&mut self, hint: &Hint) -> Result<(), MoveError> {
+        match *hint {
+            Hint::Mistake { cell } => self.erase(cell)?,
+            Hint::Place { cell, digit, .. } | Hint::Reveal { cell, digit } => {
+                if self.values.get(cell) != Some(digit) {
+                    self.set_value(cell, digit)?;
+                }
+            }
+        }
+        self.hints_used += 1;
+        Ok(())
     }
 
     /// Whether `cell` holds a given digit.
@@ -531,6 +647,82 @@ mod tests {
             g.undo().unwrap();
         }
         assert_eq!(g, start);
+    }
+
+    #[test]
+    fn wrong_digits_are_flagged() {
+        let mut g = game();
+        g.set_value(2, d(5)).unwrap(); // solution is 4
+        assert!(g.is_wrong(2));
+        g.set_value(3, d(6)).unwrap(); // correct
+        assert!(!g.is_wrong(3));
+        assert!(!g.is_wrong(0), "givens are never wrong");
+        assert!(!g.is_wrong(5), "empty cells are not wrong");
+    }
+
+    #[test]
+    fn hint_points_at_a_mistake_first() {
+        let mut g = game();
+        g.set_value(2, d(5)).unwrap();
+        let hint = g.hint().unwrap();
+        assert_eq!(hint, Hint::Mistake { cell: 2 });
+        g.apply_hint(&hint).unwrap();
+        assert_eq!(g.values().get(2), None);
+        assert_eq!(g.hints_used(), 1);
+    }
+
+    #[test]
+    fn hint_places_a_correct_digit() {
+        let mut g = game();
+        let Some(hint @ Hint::Place { cell, digit, .. }) = g.hint() else {
+            panic!("an easy puzzle always has a logical placement");
+        };
+        assert_eq!(g.puzzle().solution.get(cell), Some(digit));
+        g.apply_hint(&hint).unwrap();
+        assert_eq!(g.values().get(cell), Some(digit));
+        assert!(g.can_undo(), "a hint is an ordinary undoable move");
+    }
+
+    #[test]
+    fn hints_reveal_when_logic_is_stuck() {
+        // Arto Inkala's puzzle needs more than the implemented techniques.
+        let givens: Grid =
+            "8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4.."
+                .parse()
+                .unwrap();
+        let mut g = Game::new(Puzzle {
+            givens,
+            solution: crate::solver::solve(&givens).unwrap(),
+            difficulty: Difficulty::Expert,
+            seed: 0,
+        });
+        let mut revealed = false;
+        while let Some(hint) = g.hint() {
+            revealed |= matches!(hint, Hint::Reveal { .. });
+            assert!(!matches!(hint, Hint::Mistake { .. }));
+            g.apply_hint(&hint).unwrap();
+        }
+        assert!(g.is_won());
+        assert!(revealed);
+    }
+
+    #[test]
+    fn restart_wipes_progress_but_keeps_the_puzzle() {
+        let mut g = game();
+        g.set_value(2, d(5)).unwrap();
+        g.toggle_note(3, d(1)).unwrap();
+        g.add_elapsed(30);
+        g.apply_hint(&g.hint().unwrap()).unwrap();
+        g.restart();
+        assert_eq!(g, game());
+    }
+
+    #[test]
+    fn saves_without_hint_counter_still_load() {
+        let mut json: serde_json::Value = serde_json::to_value(game()).unwrap();
+        json.as_object_mut().unwrap().remove("hints_used");
+        let back: Game = serde_json::from_value(json).unwrap();
+        assert_eq!(back.hints_used(), 0);
     }
 
     #[test]
