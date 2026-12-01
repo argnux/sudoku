@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::digit::{Digit, DigitSet};
 use crate::generator::Puzzle;
-use crate::grid::{CELLS, CellIdx, Grid, PEERS};
+use crate::grid::{CELLS, CellIdx, Grid, House, PEERS, box_of, col_of, row_of};
 
 /// Pencil marks for every cell.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -207,6 +207,27 @@ impl Game {
     #[must_use]
     pub fn is_won(&self) -> bool {
         self.status == Status::Won
+    }
+
+    /// Whether every cell of `house` holds its solution digit.
+    #[must_use]
+    pub fn is_house_solved(&self, house: House) -> bool {
+        house.cells().iter().all(|&c| {
+            self.values.get(c).is_some() && self.values.get(c) == self.puzzle.solution.get(c)
+        })
+    }
+
+    /// Houses through `cell` that are fully and correctly filled.
+    #[must_use]
+    pub fn solved_houses_at(&self, cell: CellIdx) -> Vec<House> {
+        [
+            House::Row(row_of(cell)),
+            House::Col(col_of(cell)),
+            House::Box(box_of(cell)),
+        ]
+        .into_iter()
+        .filter(|&h| self.is_house_solved(h))
+        .collect()
     }
 
     /// Whether `cell` holds a given digit.
@@ -472,6 +493,21 @@ mod tests {
         assert_eq!(g.remaining(d(5)), before - 1);
         g.set_value(2, d(4)).unwrap();
         assert_eq!(g.mistakes(), 1);
+    }
+
+    #[test]
+    fn solved_houses() {
+        let mut g = game();
+        // Row 1 (r1) needs 4, 6, 8, 9, 1, 2 at cells 2, 3, 5, 6, 7, 8.
+        for (cell, n) in [(2, 4), (3, 6), (5, 8), (6, 9), (7, 1)] {
+            g.set_value(cell, d(n)).unwrap();
+            assert!(!g.is_house_solved(House::Row(0)));
+        }
+        g.set_value(8, d(2)).unwrap();
+        assert_eq!(g.solved_houses_at(8), vec![House::Row(0)]);
+        // A wrong digit never completes a house.
+        g.set_value(8, d(3)).unwrap();
+        assert_eq!(g.solved_houses_at(8), Vec::new());
     }
 
     #[test]
