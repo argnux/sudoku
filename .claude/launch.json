@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd crates/web && PATH=\"$HOME/.cargo/bin:$PATH\" trunk serve --port 8080"
+      ],
+      "port": 8080
+    }
+  ]
+}
