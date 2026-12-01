@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the toolchain, wasm target and components from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p sudoku-web --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --workspace
+      - name: Release-only checks (solver speed, 1000 seeds per difficulty)
+        run: cargo test -p sudoku-core --release -- --ignored
+      - name: Core must not pull getrandom into normal builds
+        run: |
+          if cargo tree -p sudoku-core -e normal --target all --prefix none | grep -q '^getrandom'; then
+            echo "sudoku-core depends on getrandom" >&2
+            exit 1
+          fi
