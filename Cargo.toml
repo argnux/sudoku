@@ -24,6 +24,18 @@ console_error_panic_hook = "0.1"
 
 proptest = "1"
 
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Indices into 81-cell boards are routinely narrowed to u8; the ranges are tiny.
+cast_possible_truncation = "allow"
+module_name_repetitions = "allow"
+
 [profile.release]
 opt-level = "z"
 lto = true
