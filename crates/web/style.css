@@ -447,3 +447,8 @@ button:disabled {
 .hidden {
   display: none !important;
 }
+
+/* Overlay buttons stay inert until armed (see `armed_after` in menu.rs). */
+.sheet:not(.armed) button {
+  pointer-events: none;
+}
