@@ -15,13 +15,7 @@ pub fn Header() -> impl IntoView {
             .with_game(|g| difficulty_label(g.puzzle().difficulty))
             .unwrap_or_default()
     };
-    let time = move || {
-        format_time(
-            store
-                .with_game(sudoku_core::Game::elapsed_secs)
-                .unwrap_or(0),
-        )
-    };
+    let time = move || format_time(store.elapsed.get());
     view! {
         <header class="header">
             <span class="level">{level}</span>

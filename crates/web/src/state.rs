@@ -48,6 +48,9 @@ pub struct GameStore {
     pub visible: RwSignal<bool>,
     /// Cells of rows/columns/boxes just completed, briefly highlighted.
     pub flash: RwSignal<Vec<CellIdx>>,
+    /// Seconds played. Kept apart from `game` so the once-a-second tick does
+    /// not notify everything that reads the board; folded into `game` on save.
+    pub elapsed: RwSignal<u32>,
 }
 
 impl GameStore {
@@ -58,7 +61,9 @@ impl GameStore {
         } else {
             Screen::Menu
         };
+        let elapsed = saved.as_ref().map_or(0, Game::elapsed_secs);
         Self {
+            elapsed: RwSignal::new(elapsed),
             game: RwSignal::new(saved),
             selected: RwSignal::new(None),
             notes_mode: RwSignal::new(false),
@@ -85,13 +90,26 @@ impl GameStore {
 
     /// Changes the game and persists it. Returns `None` without a game.
     fn modify<T>(&self, f: impl FnOnce(&mut Game) -> T) -> Option<T> {
+        // Before the move: a winning move stops the game clock for good.
+        self.sync_clock();
         let out = self.game.try_update(|g| g.as_mut().map(f)).flatten();
         self.persist();
         out
     }
 
-    /// Saves the current game.
+    /// Copies the clock into the game. Untracked, so board subscribers do not re-run.
+    fn sync_clock(&self) {
+        let elapsed = self.elapsed.get_untracked();
+        self.game.update_untracked(|g| {
+            if let Some(g) = g {
+                g.add_elapsed(elapsed.saturating_sub(g.elapsed_secs()));
+            }
+        });
+    }
+
+    /// Saves the current game, including the clock.
     pub fn persist(&self) {
+        self.sync_clock();
         self.game.with_untracked(|g| storage::save(g.as_ref()));
     }
 
@@ -107,6 +125,7 @@ impl GameStore {
     pub fn new_game(&self, level: Difficulty) {
         let game = Game::new(generate(level, random_seed()));
         self.game.set(Some(game));
+        self.elapsed.set(0);
         self.selected.set(None);
         self.notes_mode.set(false);
         self.flash.set(Vec::new());
@@ -214,16 +233,10 @@ impl GameStore {
                 .game
                 .with_untracked(|g| g.as_ref().is_some_and(|g| g.status() == Status::Playing));
         if running {
-            self.game.update(|g| {
-                if let Some(g) = g {
-                    g.add_elapsed(1);
-                }
-            });
+            // Only the clock signal changes: the board does no work on a tick.
+            self.elapsed.update(|e| *e += 1);
             // Moves are saved immediately; the clock only every few seconds.
-            if self
-                .with_game(|g| g.elapsed_secs() % 5 == 0)
-                .unwrap_or(false)
-            {
+            if self.elapsed.get_untracked() % 5 == 0 {
                 self.persist();
             }
         }

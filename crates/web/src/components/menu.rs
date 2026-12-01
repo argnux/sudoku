@@ -54,7 +54,7 @@ pub fn Victory() -> impl IntoView {
         store
             .with_game(|g| {
                 (
-                    format_time(g.elapsed_secs()),
+                    format_time(store.elapsed.get()),
                     difficulty_label(g.puzzle().difficulty),
                 )
             })

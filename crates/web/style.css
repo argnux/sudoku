@@ -443,3 +443,7 @@ button:disabled {
     transition: none !important;
   }
 }
+
+.hidden {
+  display: none !important;
+}
