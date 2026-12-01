@@ -5,12 +5,14 @@
 #![warn(missing_docs)]
 
 pub mod digit;
+pub mod game;
 pub mod generator;
 pub mod grader;
 pub mod grid;
 pub mod solver;
 
 pub use digit::{Digit, DigitSet};
+pub use game::{Game, MoveError, Status};
 pub use generator::{Puzzle, generate};
 pub use grader::{Difficulty, Technique, grade};
 pub use grid::{CELLS, CellIdx, Grid, House, ParseGridError};
