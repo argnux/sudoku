@@ -2,9 +2,14 @@
 //! not know about (selection, input mode, screen, visibility).
 
 use leptos::prelude::*;
-use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, Status, generate};
+use std::time::Duration;
+
+use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, House, Status, generate};
 
 use crate::storage;
+
+/// How long completed houses stay highlighted (matches the CSS animation).
+const FLASH_DURATION: Duration = Duration::from_millis(700);
 
 /// Which top-level screen is shown over the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +46,8 @@ pub struct GameStore {
     pub screen: RwSignal<Screen>,
     /// Whether the page is visible (false while the app is in the background).
     pub visible: RwSignal<bool>,
+    /// Cells of rows/columns/boxes just completed, briefly highlighted.
+    pub flash: RwSignal<Vec<CellIdx>>,
 }
 
 impl GameStore {
@@ -57,6 +64,7 @@ impl GameStore {
             notes_mode: RwSignal::new(false),
             screen: RwSignal::new(screen),
             visible: RwSignal::new(true),
+            flash: RwSignal::new(Vec::new()),
         }
     }
 
@@ -101,6 +109,7 @@ impl GameStore {
         self.game.set(Some(game));
         self.selected.set(None);
         self.notes_mode.set(false);
+        self.flash.set(Vec::new());
         self.screen.set(Screen::Playing);
         self.persist();
     }
@@ -130,13 +139,38 @@ impl GameStore {
         };
         let notes = self.notes_mode.get_untracked();
         // Rejected moves (given cell, mark on a filled cell) are simply ignored.
-        self.modify(|g| {
+        let completed = self.modify(|g| {
             if notes {
                 let _ = g.toggle_note(cell, digit);
+                Vec::new()
+            } else if g.set_value(cell, digit).is_ok() && !g.is_won() {
+                g.solved_houses_at(cell)
             } else {
-                let _ = g.set_value(cell, digit);
+                Vec::new()
             }
         });
+        if let Some(houses) = completed.filter(|h| !h.is_empty()) {
+            self.flash_houses(&houses);
+        }
+        if self
+            .game
+            .with_untracked(|g| g.as_ref().is_some_and(Game::is_won))
+        {
+            self.selected.set(None);
+        }
+    }
+
+    /// Highlights the cells of `houses` for a moment.
+    fn flash_houses(&self, houses: &[House]) {
+        let mut cells: Vec<CellIdx> = houses
+            .iter()
+            .flat_map(|h| h.cells().iter().copied())
+            .collect();
+        cells.sort_unstable();
+        cells.dedup();
+        self.flash.set(cells);
+        let flash = self.flash;
+        set_timeout(move || flash.set(Vec::new()), FLASH_DURATION);
     }
 
     /// Clears the selected cell.

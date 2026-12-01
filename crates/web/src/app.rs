@@ -37,7 +37,7 @@ pub fn App() -> impl IntoView {
     on_cleanup(move || pagehide.remove());
 
     view! {
-        <main class="app">
+        <main class="app" class:won=move || store.is_won()>
             <Show when=move || store.game.with(Option::is_some)>
                 <Header />
                 <Board />

@@ -60,9 +60,14 @@ pub fn Cell(idx: CellIdx) -> impl IntoView {
         store.select(idx);
     };
 
+    // Victory wave: cells light up diagonally from the top-left corner.
+    let wave_delay = format!("--d:{}", row_of(idx) + col_of(idx));
+
     view! {
         <div
             class=edges
+            style=wave_delay
+            class:flash=move || store.flash.with(|f| f.contains(&idx))
             class:given=given
             class:selected=move || highlight.get().selected
             class:peer=move || highlight.get().peer
