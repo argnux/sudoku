@@ -5,6 +5,7 @@ use std::time::Duration;
 use leptos::ev::KeyboardEvent;
 use leptos::prelude::*;
 use sudoku_core::Digit;
+use web_sys::VisibilityState;
 
 use crate::components::board::Board;
 use crate::components::header::Header;
@@ -12,11 +13,12 @@ use crate::components::menu::{Menu, Victory};
 use crate::components::numpad::Numpad;
 use crate::components::toolbar::Toolbar;
 use crate::state::{Direction, GameStore, Screen};
+use crate::storage;
 
 /// The application.
 #[component]
 pub fn App() -> impl IntoView {
-    let store = GameStore::new(None);
+    let store = GameStore::new(storage::load());
     provide_context(store);
 
     if let Ok(handle) = set_interval_with_handle(move || store.tick(), Duration::from_secs(1)) {
@@ -25,6 +27,14 @@ pub fn App() -> impl IntoView {
 
     let keys = window_event_listener(leptos::ev::keydown, move |ev| handle_key(store, &ev));
     on_cleanup(move || keys.remove());
+
+    // `visibilitychange` fires on the document and bubbles up to the window.
+    let visibility = window_event_listener_untyped("visibilitychange", move |_| {
+        store.set_visible(document().visibility_state() == VisibilityState::Visible);
+    });
+    on_cleanup(move || visibility.remove());
+    let pagehide = window_event_listener_untyped("pagehide", move |_| store.persist());
+    on_cleanup(move || pagehide.remove());
 
     view! {
         <main class="app">

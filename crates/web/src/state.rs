@@ -4,6 +4,8 @@
 use leptos::prelude::*;
 use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, Status, generate};
 
+use crate::storage;
+
 /// Which top-level screen is shown over the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -80,9 +82,18 @@ impl GameStore {
         out
     }
 
-    /// Hook for saving after every change.
-    #[allow(clippy::unused_self)]
-    pub fn persist(&self) {}
+    /// Saves the current game.
+    pub fn persist(&self) {
+        self.game.with_untracked(|g| storage::save(g.as_ref()));
+    }
+
+    /// Records page visibility; going to the background pauses the timer and saves.
+    pub fn set_visible(&self, visible: bool) {
+        self.visible.set(visible);
+        if !visible {
+            self.persist();
+        }
+    }
 
     /// Starts a new game at `level` with a fresh random seed.
     pub fn new_game(&self, level: Difficulty) {
@@ -174,6 +185,13 @@ impl GameStore {
                     g.add_elapsed(1);
                 }
             });
+            // Moves are saved immediately; the clock only every few seconds.
+            if self
+                .with_game(|g| g.elapsed_secs() % 5 == 0)
+                .unwrap_or(false)
+            {
+                self.persist();
+            }
         }
     }
 }
