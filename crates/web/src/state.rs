@@ -1,0 +1,189 @@
+//! UI state: the current game in Leptos signals plus everything the core does
+//! not know about (selection, input mode, screen, visibility).
+
+use leptos::prelude::*;
+use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, Status, generate};
+
+/// Which top-level screen is shown over the board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    /// The board is interactive.
+    Playing,
+    /// The menu is open (the timer is paused).
+    Menu,
+}
+
+/// Arrow-key direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// Previous row.
+    Up,
+    /// Next row.
+    Down,
+    /// Previous column.
+    Left,
+    /// Next column.
+    Right,
+}
+
+/// Shared app state, cheap to copy (every field is an arena-backed signal).
+#[derive(Debug, Clone, Copy)]
+pub struct GameStore {
+    /// The game in progress, if any.
+    pub game: RwSignal<Option<Game>>,
+    /// Selected cell.
+    pub selected: RwSignal<Option<CellIdx>>,
+    /// Whether digit input writes pencil marks.
+    pub notes_mode: RwSignal<bool>,
+    /// Current screen.
+    pub screen: RwSignal<Screen>,
+    /// Whether the page is visible (false while the app is in the background).
+    pub visible: RwSignal<bool>,
+}
+
+impl GameStore {
+    /// Creates the store, resuming `saved` if there is one.
+    pub fn new(saved: Option<Game>) -> Self {
+        let screen = if saved.as_ref().is_some_and(|g| !g.is_won()) {
+            Screen::Playing
+        } else {
+            Screen::Menu
+        };
+        Self {
+            game: RwSignal::new(saved),
+            selected: RwSignal::new(None),
+            notes_mode: RwSignal::new(false),
+            screen: RwSignal::new(screen),
+            visible: RwSignal::new(true),
+        }
+    }
+
+    /// Reads the current game, tracking it reactively.
+    pub fn with_game<T>(&self, f: impl FnOnce(&Game) -> T) -> Option<T> {
+        self.game.with(|g| g.as_ref().map(f))
+    }
+
+    /// Whether there is an unfinished game to continue.
+    pub fn can_continue(&self) -> bool {
+        self.with_game(|g| !g.is_won()).unwrap_or(false)
+    }
+
+    /// Whether the game is won.
+    pub fn is_won(&self) -> bool {
+        self.with_game(Game::is_won).unwrap_or(false)
+    }
+
+    /// Changes the game and persists it. Returns `None` without a game.
+    fn modify<T>(&self, f: impl FnOnce(&mut Game) -> T) -> Option<T> {
+        let out = self.game.try_update(|g| g.as_mut().map(f)).flatten();
+        self.persist();
+        out
+    }
+
+    /// Hook for saving after every change.
+    #[allow(clippy::unused_self)]
+    pub fn persist(&self) {}
+
+    /// Starts a new game at `level` with a fresh random seed.
+    pub fn new_game(&self, level: Difficulty) {
+        let game = Game::new(generate(level, random_seed()));
+        self.game.set(Some(game));
+        self.selected.set(None);
+        self.notes_mode.set(false);
+        self.screen.set(Screen::Playing);
+        self.persist();
+    }
+
+    /// Selects `cell`.
+    pub fn select(&self, cell: CellIdx) {
+        self.selected.set(Some(cell));
+    }
+
+    /// Moves the selection one cell, wrapping at the edges.
+    pub fn move_selection(&self, dir: Direction) {
+        let current = self.selected.get_untracked().unwrap_or(CELLS / 2);
+        let (row, col) = (current / 9, current % 9);
+        let (row, col) = match dir {
+            Direction::Up => ((row + 8) % 9, col),
+            Direction::Down => ((row + 1) % 9, col),
+            Direction::Left => (row, (col + 8) % 9),
+            Direction::Right => (row, (col + 1) % 9),
+        };
+        self.selected.set(Some(row * 9 + col));
+    }
+
+    /// Digit button or key: writes a value or a pencil mark into the selected cell.
+    pub fn press_digit(&self, digit: Digit) {
+        let Some(cell) = self.selected.get_untracked() else {
+            return;
+        };
+        let notes = self.notes_mode.get_untracked();
+        // Rejected moves (given cell, mark on a filled cell) are simply ignored.
+        self.modify(|g| {
+            if notes {
+                let _ = g.toggle_note(cell, digit);
+            } else {
+                let _ = g.set_value(cell, digit);
+            }
+        });
+    }
+
+    /// Clears the selected cell.
+    pub fn erase(&self) {
+        if let Some(cell) = self.selected.get_untracked() {
+            self.modify(|g| {
+                let _ = g.erase(cell);
+            });
+        }
+    }
+
+    /// Reverts the last move and selects the cell it touched.
+    pub fn undo(&self) {
+        if let Some(Ok(cell)) = self.modify(Game::undo) {
+            self.selected.set(Some(cell));
+        }
+    }
+
+    /// Flips pencil-mark mode.
+    pub fn toggle_notes_mode(&self) {
+        self.notes_mode.update(|m| *m = !*m);
+    }
+
+    /// Opens the menu, pausing the timer.
+    pub fn open_menu(&self) {
+        self.screen.set(Screen::Menu);
+    }
+
+    /// Closes the menu and resumes play.
+    pub fn resume(&self) {
+        if self.can_continue() {
+            self.screen.set(Screen::Playing);
+        }
+    }
+
+    /// Called once a second: counts time only while actually playing.
+    pub fn tick(&self) {
+        let running = self.visible.get_untracked()
+            && self.screen.get_untracked() == Screen::Playing
+            && self
+                .game
+                .with_untracked(|g| g.as_ref().is_some_and(|g| g.status() == Status::Playing));
+        if running {
+            self.game.update(|g| {
+                if let Some(g) = g {
+                    g.add_elapsed(1);
+                }
+            });
+        }
+    }
+}
+
+/// A 53-bit seed from `Math.random()`, mixed with the clock.
+fn random_seed() -> u64 {
+    let r = js_sys::Math::random();
+    let now = js_sys::Date::now();
+    // Both values are finite and non-negative; truncation to u64 is the intent.
+    #[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)]
+    let (r, now) = ((r * 9_007_199_254_740_992.0) as u64, now as u64);
+    r ^ now.rotate_left(32)
+}

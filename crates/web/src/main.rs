@@ -1,11 +1,11 @@
-use leptos::prelude::*;
+//! Sudoku PWA: Leptos UI over `sudoku-core`, compiled to WebAssembly.
+
+mod app;
+mod components;
+mod format;
+mod state;
 
 fn main() {
     console_error_panic_hook::set_once();
-    leptos::mount::mount_to_body(App);
-}
-
-#[component]
-fn App() -> impl IntoView {
-    view! { <h1>"Судоку"</h1> }
+    leptos::mount::mount_to_body(app::App);
 }
