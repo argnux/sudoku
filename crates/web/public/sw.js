@@ -76,7 +76,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetch(request, { cache: "no-cache" });
+          // A navigate-mode Request cannot be re-fetched with a RequestInit
+          // (that throws and would always fall back to the stale cache), so
+          // fetch by URL; "no-cache" revalidates past the HTTP cache.
+          const response = await fetch(request.url, { cache: "no-cache" });
           if (response.ok) event.waitUntil(refreshShell(response.clone()));
           return response;
         } catch {
