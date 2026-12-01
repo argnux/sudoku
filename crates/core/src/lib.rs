@@ -6,6 +6,7 @@
 
 pub mod digit;
 pub mod grid;
+pub mod solver;
 
 pub use digit::{Digit, DigitSet};
 pub use grid::{CELLS, CellIdx, Grid, House, ParseGridError};
