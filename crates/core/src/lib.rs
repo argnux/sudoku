@@ -5,8 +5,10 @@
 #![warn(missing_docs)]
 
 pub mod digit;
+pub mod grader;
 pub mod grid;
 pub mod solver;
 
 pub use digit::{Digit, DigitSet};
+pub use grader::{Difficulty, Technique, grade};
 pub use grid::{CELLS, CellIdx, Grid, House, ParseGridError};
