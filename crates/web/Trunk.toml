@@ -1,3 +1,5 @@
 [build]
 target = "index.html"
 dist = "dist"
+# Local builds serve from "/". GitHub Pages serves from "/<repo>/", so CI passes
+# --public-url /<repo>/ (without it the deployed site is a blank page).

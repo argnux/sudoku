@@ -4,8 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Судоку</title>
-  <link data-trunk rel="rust" data-wasm-opt="z" />
+  <meta name="description" content="Судоку офлайн: генерация по сложности, заметки, отмена ходов.">
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+
+  <!-- iOS home-screen app -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Судоку">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- Rust targets wasm with bulk-memory etc. enabled by default; wasm-opt must accept them. -->
+  <link data-trunk rel="rust" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-nontrapping-float-to-int --enable-reference-types --enable-multivalue" />
   <link data-trunk rel="css" href="style.css" />
+  <!-- sw.js and the manifest must sit at the site root: a service worker only controls its own folder and below. -->
+  <link data-trunk rel="copy-file" href="public/sw.js" />
+  <link data-trunk rel="copy-file" href="public/manifest.webmanifest" />
+  <link data-trunk rel="copy-dir" href="public/icons" />
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch((err) => console.warn("service worker:", err));
+      });
+    }
+  </script>
 </head>
 <body></body>
 </html>
