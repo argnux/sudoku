@@ -3,6 +3,8 @@
 use sudoku_core::grid::{col_of, row_of};
 use sudoku_core::{Difficulty, Hint, Technique};
 
+use crate::storage::Theme;
+
 /// Russian label for a difficulty level.
 pub fn difficulty_label(d: Difficulty) -> &'static str {
     match d {
@@ -10,6 +12,18 @@ pub fn difficulty_label(d: Difficulty) -> &'static str {
         Difficulty::Medium => "Средняя",
         Difficulty::Hard => "Сложная",
         Difficulty::Expert => "Эксперт",
+    }
+}
+
+/// Russian name of a colour theme.
+pub fn theme_label(t: Theme) -> &'static str {
+    match t {
+        Theme::Light => "Светлая",
+        Theme::Paper => "Бумага",
+        Theme::Mint => "Мята",
+        Theme::Lavender => "Лаванда",
+        Theme::Dusk => "Сумерки",
+        Theme::Cocoa => "Какао",
     }
 }
 

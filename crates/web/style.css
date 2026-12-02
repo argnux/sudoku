@@ -1,6 +1,10 @@
-/* ---------- Theme ---------- */
-:root {
-  color-scheme: light dark;
+/* ---------- Themes ----------
+   Picked in the menu and set as `data-theme` on <html>. The selectors are bare
+   attributes (not `:root[...]`) so a theme swatch in the menu can carry its own
+   `data-theme` and show that theme's colours. Light is the default. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
   --bg: #f6f7fb;
   --surface: #ffffff;
   --text: #1c1f2a;
@@ -8,12 +12,12 @@
   --line: #c9cedb;
   --line-strong: #2b3040;
   --given: #1c1f2a;
-  --entered: #2f5bd3;
+  --entered: #2a52c4;
   --peer: #e7ecf7;
-  --same: #c9d7fb;
-  --selected: #9fb8f7;
+  --same: #d3defc;
+  --selected: #b6c9fa;
   --conflict-bg: #fde2e2;
-  --conflict: #d23b3b;
+  --conflict: #c22f2f;
   --accent: #2f5bd3;
   --accent-text: #ffffff;
   --button: #e9ecf4;
@@ -22,28 +26,121 @@
   --flash: #ffe9a8;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #11131a;
-    --surface: #1a1d27;
-    --text: #e6e8ef;
-    --muted: #8d93a6;
-    --line: #333849;
-    --line-strong: #9aa1b5;
-    --given: #e6e8ef;
-    --entered: #8fb0ff;
-    --peer: #283049;
-    --same: #2c3a63;
-    --selected: #4766b8;
-    --conflict-bg: #4a2228;
-    --conflict: #ff7b7b;
-    --accent: #6f93ff;
-    --accent-text: #0d1020;
-    --button: #242838;
-    --button-active: #2f3447;
-    --shadow: 0 8px 30px rgb(0 0 0 / 0.5);
-    --flash: #5b4a1c;
-  }
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f3eee3;
+  --surface: #fbf8f1;
+  --text: #3a332a;
+  --muted: #7a6f60;
+  --line: #ddd3c2;
+  --line-strong: #5a4f40;
+  --given: #3a332a;
+  --entered: #2d5b8a;
+  --peer: #f1e9da;
+  --same: #e9dcc6;
+  --selected: #e3d0b4;
+  --conflict-bg: #f6dcd6;
+  --conflict: #b83228;
+  --accent: #a0532e;
+  --accent-text: #fffaf2;
+  --button: #ece5d7;
+  --button-active: #e0d6c3;
+  --shadow: 0 8px 30px rgb(60 45 25 / 0.16);
+  --flash: #f5dc95;
+}
+
+[data-theme="mint"] {
+  color-scheme: light;
+  --bg: #edf4f0;
+  --surface: #fbfdfc;
+  --text: #1f2d27;
+  --muted: #62756c;
+  --line: #cbdcd3;
+  --line-strong: #2f4a3e;
+  --given: #1f2d27;
+  --entered: #1d6249;
+  --peer: #e3efe8;
+  --same: #cbe5d8;
+  --selected: #b8dcca;
+  --conflict-bg: #f8dede;
+  --conflict: #b22e2e;
+  --accent: #2b7d60;
+  --accent-text: #ffffff;
+  --button: #e2ece6;
+  --button-active: #d1e0d8;
+  --shadow: 0 8px 30px rgb(20 45 35 / 0.16);
+  --flash: #fbe7a6;
+}
+
+[data-theme="lavender"] {
+  color-scheme: light;
+  --bg: #f2f0f8;
+  --surface: #fdfcff;
+  --text: #27233a;
+  --muted: #6e6985;
+  --line: #d6d2e6;
+  --line-strong: #3d3757;
+  --given: #27233a;
+  --entered: #5141ad;
+  --peer: #ebe8f6;
+  --same: #dbd4f4;
+  --selected: #c3b9ee;
+  --conflict-bg: #fbdde3;
+  --conflict: #b02c44;
+  --accent: #6250bd;
+  --accent-text: #ffffff;
+  --button: #e8e5f3;
+  --button-active: #dad5ec;
+  --shadow: 0 8px 30px rgb(35 25 70 / 0.16);
+  --flash: #fbe6a8;
+}
+
+/* Soft dark: blue-grey, no pure black, moderate contrast. */
+[data-theme="dusk"] {
+  color-scheme: dark;
+  --bg: #232a36;
+  --surface: #2c3442;
+  --text: #dce2eb;
+  --muted: #9aa5b8;
+  --line: #3e4859;
+  --line-strong: #8792a6;
+  --given: #dce2eb;
+  --entered: #a2c0f3;
+  --peer: #333c4c;
+  --same: #38455d;
+  --selected: #3f5276;
+  --conflict-bg: #4d2f37;
+  --conflict: #ff8f8f;
+  --accent: #86a9e3;
+  --accent-text: #1a2030;
+  --button: #353e4e;
+  --button-active: #404a5c;
+  --shadow: 0 8px 30px rgb(0 0 0 / 0.4);
+  --flash: #5c5030;
+}
+
+/* Warm dark: brown with amber digits. */
+[data-theme="cocoa"] {
+  color-scheme: dark;
+  --bg: #282420;
+  --surface: #322d28;
+  --text: #e9e0d2;
+  --muted: #aa9e8c;
+  --line: #4a433b;
+  --line-strong: #9c8f7c;
+  --given: #e9e0d2;
+  --entered: #e6b473;
+  --peer: #3b352f;
+  --same: #4b4033;
+  --selected: #574937;
+  --conflict-bg: #533028;
+  --conflict: #ff9a85;
+  --accent: #d9a35f;
+  --accent-text: #2a2118;
+  --button: #3d3731;
+  --button-active: #49423a;
+  --shadow: 0 8px 30px rgb(0 0 0 / 0.4);
+  --flash: #6b5527;
 }
 
 /* ---------- Page: full screen, no rubber-band scroll, no accidental zoom ---------- */
@@ -502,6 +599,63 @@ button:disabled {
 
 .switch.on::after {
   transform: translateX(1.1rem);
+}
+
+/* ---------- Theme picker: each swatch wears its own theme ---------- */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+}
+
+.theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0;
+  border-radius: 0.8rem;
+  font-size: 0.75rem;
+}
+
+/* The label sits outside the swatch so it keeps the current theme's colours. */
+.theme-swatch {
+  position: relative;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.theme-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 0.55rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--surface) 50%, var(--accent) 50%);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.theme-name {
+  color: var(--muted);
+}
+
+.theme.active .theme-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Ring in the swatch's own accent, a gap of the sheet colour in between. */
+.theme.active .theme-swatch {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 24rem) {
+  .themes {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 @keyframes hint-pulse {

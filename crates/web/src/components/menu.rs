@@ -5,8 +5,9 @@ use std::time::Duration;
 use leptos::prelude::*;
 use sudoku_core::Difficulty;
 
-use crate::format::{difficulty_label, format_time};
+use crate::format::{difficulty_label, format_time, theme_label};
 use crate::state::GameStore;
+use crate::storage::Theme;
 
 /// How long the menu ignores taps after it opens.
 const MENU_ARM_DELAY: Duration = Duration::from_millis(350);
@@ -48,6 +49,38 @@ fn NewGameButtons(armed: ReadSignal<bool>) -> impl IntoView {
                             }
                         >
                             {difficulty_label(level)}
+                        </button>
+                    }
+                })
+                .collect_view()}
+        </div>
+    }
+}
+
+/// Theme swatches; each wears its own `data-theme`, so it shows that theme.
+#[component]
+fn ThemePicker(armed: ReadSignal<bool>) -> impl IntoView {
+    let store = expect_context::<GameStore>();
+    view! {
+        <div class="themes" role="radiogroup" aria-label="Тема">
+            {Theme::ALL
+                .into_iter()
+                .map(|theme| {
+                    let active = move || store.theme.get() == theme;
+                    view! {
+                        <button
+                            class="theme"
+                            class:active=active
+                            role="radio"
+                            aria-checked=move || active().to_string()
+                            on:click=move |_| {
+                                if armed.get_untracked() {
+                                    store.set_theme(theme);
+                                }
+                            }
+                        >
+                            <span class="theme-swatch" data-theme=theme.id() aria-hidden="true"></span>
+                            <span class="theme-name">{theme_label(theme)}</span>
                         </button>
                     }
                 })
@@ -124,6 +157,8 @@ pub fn Menu() -> impl IntoView {
                         <span class="switch" class:on=move || store.check_errors.get() aria-hidden="true"></span>
                     </button>
                 </div>
+                <h2>"Тема"</h2>
+                <ThemePicker armed />
                 <h2>"Новая игра"</h2>
                 <NewGameButtons armed />
             </div>

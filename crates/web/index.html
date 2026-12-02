@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Судоку</title>
   <meta name="description" content="Судоку офлайн: генерация по сложности, заметки, отмена ходов.">
-  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f7fb">
+  <!-- Apply the saved theme before the first paint; the app keeps it in sync after. -->
+  <script>
+    try {
+      document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("sudoku.settings.v1")).theme || "light";
+    } catch {}
+  </script>
 
   <!-- iOS home-screen app -->
   <meta name="apple-mobile-web-app-capable" content="yes">

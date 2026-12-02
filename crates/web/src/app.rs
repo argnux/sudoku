@@ -37,6 +37,13 @@ pub fn App() -> impl IntoView {
     let pagehide = window_event_listener_untyped("pagehide", move |_| store.persist());
     on_cleanup(move || pagehide.remove());
 
+    // On <html> so the page background and overlays pick it up too.
+    Effect::new(move || {
+        if let Some(root) = document().document_element() {
+            let _ = root.set_attribute("data-theme", store.theme.get().id());
+        }
+    });
+
     view! {
         <main class="app" class:won=move || store.is_won()>
             <Show when=move || store.game.with(Option::is_some)>

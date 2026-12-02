@@ -16,4 +16,4 @@ serde_json.workspace = true
 gloo-storage.workspace = true
 js-sys.workspace = true
 console_error_panic_hook.workspace = true
-web-sys = { workspace = true, features = ["Window", "Document", "VisibilityState", "KeyboardEvent"] }
+web-sys = { workspace = true, features = ["Window", "Document", "Element", "VisibilityState", "KeyboardEvent"] }

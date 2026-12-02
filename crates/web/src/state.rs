@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use sudoku_core::{CELLS, CellIdx, Difficulty, Digit, Game, Hint, House, Status, generate};
 
-use crate::storage::{self, Settings};
+use crate::storage::{self, Settings, Theme};
 
 /// How long completed houses stay highlighted (matches the CSS animation).
 const FLASH_DURATION: Duration = Duration::from_millis(700);
@@ -53,6 +53,8 @@ pub struct GameStore {
     pub elapsed: RwSignal<u32>,
     /// Whether digits that differ from the solution are shown in red.
     pub check_errors: RwSignal<bool>,
+    /// Colour theme.
+    pub theme: RwSignal<Theme>,
     /// The hint on screen; pressing the hint button again carries it out.
     pub hint: RwSignal<Option<Hint>>,
 }
@@ -75,6 +77,7 @@ impl GameStore {
             visible: RwSignal::new(true),
             flash: RwSignal::new(Vec::new()),
             check_errors: RwSignal::new(settings.check_errors),
+            theme: RwSignal::new(settings.theme),
             hint: RwSignal::new(None),
         }
     }
@@ -155,8 +158,19 @@ impl GameStore {
     /// Turns red highlighting of wrong digits on or off and remembers the choice.
     pub fn toggle_check_errors(&self) {
         self.check_errors.update(|c| *c = !*c);
+        self.persist_settings();
+    }
+
+    /// Switches the colour theme and remembers the choice.
+    pub fn set_theme(&self, theme: Theme) {
+        self.theme.set(theme);
+        self.persist_settings();
+    }
+
+    fn persist_settings(&self) {
         storage::save_settings(Settings {
             check_errors: self.check_errors.get_untracked(),
+            theme: self.theme.get_untracked(),
         });
     }
 
